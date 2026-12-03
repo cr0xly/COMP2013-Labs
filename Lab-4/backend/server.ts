@@ -58,6 +58,7 @@ server.post("/register", async (req, res) => {
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = new User({ username, password: hashedPassword });
+    await newUser.save();
     res
       .status(200)
       .send({ message: `User ${username} registered successfully` });
@@ -68,5 +69,33 @@ server.post("/register", async (req, res) => {
     ) {
       return res.status(409).send({ message: "Username already exists" });
     }
+  }
+});
+
+//POST login route to authenticate user and return JWT token
+server.post("/login", async (req, res) => {
+  const { username, password } = req.body;
+  try {
+    // first check if user exists on the DB
+    const user = await User.findOne({ username });
+    if (!user) {
+      return res
+        .status(400)
+        .send({ message: "Incorrect username or password" });
+    }
+    // if user exists, compare the password with the hashed password in the DB
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res
+        .status(400)
+        .send({ message: "Incorrect username or password" });
+    }
+    const token = jwt.sign({ id: user._id, username }, JWT_SECRET, {
+      expiresIn: "1h",
+    });
+    res.status(200).send({ token: token, message: "User is authenticated" });
+  } catch (error) {
+    console.log(error);
+    res.status(500).send(error);
   }
 });
